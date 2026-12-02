@@ -138,6 +138,7 @@ internal static class LightweightLayoutEngine
 			ForceBottomExitFanOut = isStateDiagramEarly,
 			NaturalBackEdgeRouting = isStateDiagramEarly,
 			UseModelOrderForVirtualNodes = true,
+			CompoundLayout = options?.Layout == DiagramLayout.Dagre ? CompoundLayoutMode.Flat : CompoundLayoutMode.Nested,
 		};
 
 		LayoutResult result;
