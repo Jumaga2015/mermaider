@@ -666,7 +666,9 @@ public static class HierarchicalLayout
 			Padding = 0,
 			SeparateComponents = false,
 			PortAwareLayout = false,
-			BalancedPlacement = true,
+			// Brandes-Koepf without the balanced pass: the balanced one aligns a node with the far end of its edges across the
+			// border-only layers and drags its subgraph wide (measured: 4765 px against 1297 px in mermaid).
+			BalancedPlacement = false,
 			CrossingRestarts = Math.Max(options.CrossingRestarts, 16),
 		};
 		var flat = SugiyamaLayout.Compute(input, flatOptions);

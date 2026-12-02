@@ -68,7 +68,8 @@ internal static class NestingGraphRanker
 		IReadOnlyList<NetworkSimplexRanker.SimplexEdge> edges,
 		IReadOnlyList<int> topLevelLooseNodes,
 		IReadOnlyList<Group> topLevelGroups,
-		bool clusterOrderEdges = true
+		bool clusterOrderEdges = true,
+		bool keepBorderRanks = false
 	)
 	{
 		if (topLevelGroups.Count == 0)
@@ -234,6 +235,13 @@ internal static class NestingGraphRanker
 		var occupied = new SortedSet<int>();
 		for (var i = 0; i < realNodeCount; i++)
 			_ = occupied.Add(rawRanks[i]);
+		// The flat compound layout (mermaid's dagre layout) keeps the border ranks, as dagre does: each subgraph gets a row for its
+		// top border (the header) and one for its bottom border, so nested boxes have room without a post-layout pass.
+		if (keepBorderRanks)
+		{
+			for (var i = rootIndex + 1; i < totalNodeCount; i++)
+				_ = occupied.Add(rawRanks[i]);
+		}
 
 		var remap = new Dictionary<int, int>(occupied.Count);
 		var next = 0;

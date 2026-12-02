@@ -48,7 +48,15 @@ public static class SugiyamaLayout
 		if (input.Subgraphs.Count > 0)
 		{
 			var (looseNodes, groups) = BuildNestingGroups(input, buf);
-			LayerAssigner.Run(buf, options.NaturalBackEdgeRouting, looseNodes, groups, options.ReverseSourceOrder, clusterOrderEdges: !flat);
+			LayerAssigner.Run(
+				buf,
+				options.NaturalBackEdgeRouting,
+				looseNodes,
+				groups,
+				options.ReverseSourceOrder,
+				clusterOrderEdges: !flat,
+				keepBorderRanks: flat
+			);
 		}
 		else
 		{
