@@ -41,7 +41,8 @@ internal static class SubgraphBoxes
 			var moved = false;
 			foreach (var set in siblingSets)
 			{
-				var boxes = set.Select(sg => BoxOf(buf, sg, nodeIndex)).Where(b => b is not null).Select(b => b!.Value).ToList();
+				var placed = set.Select(sg => (Subgraph: sg, Box: BoxOf(buf, sg, nodeIndex))).Where(p => p.Box is not null).ToList();
+				var boxes = placed.Select(p => p.Box!.Value).ToList();
 				for (var a = 0; a < boxes.Count && !moved; a++)
 				{
 					for (var b = 0; b < boxes.Count && !moved; b++)
@@ -56,11 +57,13 @@ internal static class SubgraphBoxes
 						if (!sharedColumns || missing <= 0 || upper.Bottom >= lower.Bottom)
 							continue;
 
-						// Move everything whose top is at or below the lower box's first row of members.
+						// Move everything whose top is at or below the lower box's first row of members, except the upper box's own
+						// members (with layers close together, some of them sit that low too, and moving them would never part the boxes).
 						var threshold = lower.Top + Padding + Header - 1;
+						var keep = CollectMembers(placed[a].Subgraph, nodeIndex).ToHashSet();
 						for (var n = 0; n < buf.NodeCount; n++)
 						{
-							if (buf.Y[n] >= threshold)
+							if (buf.Y[n] >= threshold && !keep.Contains(n))
 								buf.Y[n] += missing;
 						}
 
@@ -98,22 +101,24 @@ internal static class SubgraphBoxes
 					: box;
 			}
 
-			var ordered = boxes.Values.OrderBy(b => b.Left).ToList();
+			var ordered = boxes.OrderBy(kv => kv.Value.Left).ToList();
 			for (var i = 0; i < ordered.Count && !moved; i++)
 			{
 				for (var j = i + 1; j < ordered.Count && !moved; j++)
 				{
-					var a = ordered[i];
-					var c = ordered[j];
+					var a = ordered[i].Value;
+					var c = ordered[j].Value;
 					if (c.Top >= a.Bottom || a.Top >= c.Bottom)
 						continue; // no shared rows
 					var push = minGap - (c.Left - a.Right);
 					if (push <= 0)
 						continue;
+					// The left box's own members stay, even those right of the threshold, or the gap would never open.
 					var threshold = c.Left - 0.5;
+					var leftId = ordered[i].Key;
 					for (var n = 0; n < buf.NodeCount; n++)
 					{
-						if (buf.X[n] >= threshold)
+						if (buf.X[n] >= threshold && !(nodeSubgraph.TryGetValue(n, out var owner) && owner == leftId))
 							buf.X[n] += push;
 					}
 					moved = true;

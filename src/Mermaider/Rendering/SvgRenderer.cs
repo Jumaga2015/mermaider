@@ -197,7 +197,9 @@ internal static class SvgRenderer
 		}
 
 		_ = sb.Append(" d=\"");
-		if (IsOrthogonal(edge.Points))
+		if (edge.Curved)
+			BuildBasisPath(sb, edge.Points);
+		else if (IsOrthogonal(edge.Points))
 			BuildOrthogonalPath(sb, edge.Points, cornerRadius);
 		else
 			BuildRoundedPath(sb, edge.Points, cornerRadius);
@@ -225,6 +227,52 @@ internal static class SvgRenderer
 				return false;
 		}
 		return true;
+	}
+
+	/// <summary>
+	/// Uniform cubic B-spline through the points, as d3's <c>curveBasis</c> (mermaid's default edge curve): it starts and ends at
+	/// the first and last point and passes near the ones in between.
+	/// </summary>
+	internal static void BuildBasisPath(StringBuilder sb, IReadOnlyList<Point> points)
+	{
+		if (points.Count < 2)
+			return;
+		_ = sb.Append('M').Append(points[0].X).Append(',').Append(points[0].Y);
+		if (points.Count == 2)
+		{
+			_ = sb.Append(" L").Append(points[1].X).Append(',').Append(points[1].Y);
+			return;
+		}
+
+		void Bezier(Point p0, Point p1, Point p)
+		{
+			_ = sb
+				.Append(" C")
+				.Append(((2 * p0.X) + p1.X) / 3)
+				.Append(',')
+				.Append(((2 * p0.Y) + p1.Y) / 3)
+				.Append(' ')
+				.Append((p0.X + (2 * p1.X)) / 3)
+				.Append(',')
+				.Append((p0.Y + (2 * p1.Y)) / 3)
+				.Append(' ')
+				.Append((p0.X + (4 * p1.X) + p.X) / 6)
+				.Append(',')
+				.Append((p0.Y + (4 * p1.Y) + p.Y) / 6);
+		}
+
+		var a = points[0];
+		var b = points[1];
+		_ = sb.Append(" L").Append(((5 * a.X) + b.X) / 6).Append(',').Append(((5 * a.Y) + b.Y) / 6);
+		for (var i = 2; i < points.Count; i++)
+		{
+			Bezier(a, b, points[i]);
+			a = b;
+			b = points[i];
+		}
+
+		Bezier(a, b, b);
+		_ = sb.Append(" L").Append(b.X).Append(',').Append(b.Y);
 	}
 
 	/// <summary>Axis-aligned polyline with uniformly rounded corners; no bezier S-curves, so every edge shares one visual style.</summary>

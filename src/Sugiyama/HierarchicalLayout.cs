@@ -18,6 +18,9 @@ public static class HierarchicalLayout
 
 		/// <summary>Level-local routes (port → label column → port) for edges between plain nodes of this level, keyed by input edge index.</summary>
 		internal Dictionary<int, (List<LayoutPoint> Points, LayoutPoint? Label)> Hints = [];
+
+		/// <summary>Final routes of the flat compound layout (curves through the layers); when set, the root is not routed again.</summary>
+		internal List<LayoutEdgeResult>? Routes;
 	}
 
 	private sealed class GroupRect(string id, string label, double x, double y, double w, double h)
@@ -279,7 +282,15 @@ public static class HierarchicalLayout
 			});
 		}
 
-		var routes = FlowEdgeRouter.Route(abs, groupBoxes, routeEdges, input.Direction);
+		var routes = root.Routes is { } own
+			? own.Select(
+				r => r with
+				{
+					Points = r.Points.Select(p => new LayoutPoint(p.X + pad, p.Y + pad)).ToList(),
+					LabelPosition = r.LabelPosition is { } l ? new LayoutPoint(l.X + pad, l.Y + pad) : null,
+				}
+			).ToList()
+			: FlowEdgeRouter.Route(abs, groupBoxes, routeEdges, input.Direction);
 
 		// Bounds over everything that is drawn: nodes, subgraph boxes, route points and label pills. Content that sticks out
 		// to the left/top (a route hugging a node, a pill centred on it) shifts the whole drawing so nothing is clipped.
@@ -670,13 +681,18 @@ public static class HierarchicalLayout
 			// border-only layers and drags its subgraph wide (measured: 4765 px against 1297 px in mermaid).
 			BalancedPlacement = false,
 			CrossingRestarts = Math.Max(options.CrossingRestarts, 16),
+			// dagre's makeSpaceForEdgeLabels: half the layer spacing and twice every edge's length, so each edge has a virtual
+			// node in the middle layer. Its position bends the edge's curve, and the label sits on it.
+			LayerSpacing = options.LayerSpacing / 2,
 		};
-		var flat = SugiyamaLayout.Compute(input, flatOptions);
+		var doubled = input with { Edges = input.Edges.Select(e => e with { MinLength = e.MinLength * 2 }).ToList() };
+		var flat = SugiyamaLayout.Compute(doubled, flatOptions);
 		var placed = new Placed { Width = flat.Width, Height = flat.Height, };
 		foreach (var n in flat.Nodes)
 			placed.Nodes[n.Id] = (n.X, n.Y, n.Width, n.Height);
 		for (var i = 0; i < input.Subgraphs.Count; i++)
 			placed.Groups.Add(ToGroupRect(input.Subgraphs[i], flat.Groups[i]));
+		placed.Routes = [.. flat.Edges];
 		return placed;
 	}
 

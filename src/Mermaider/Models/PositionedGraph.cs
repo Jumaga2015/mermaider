@@ -46,6 +46,9 @@ public sealed record PositionedEdge
 	public required IReadOnlyList<Point> Points { get; init; }
 	public Point? LabelPosition { get; init; }
 	public IReadOnlyDictionary<string, string>? InlineStyle { get; init; }
+
+	/// <summary>Drawn as a smooth curve through <see cref="Points"/> (mermaid's default <c>basis</c> curve) instead of straight runs.</summary>
+	public bool Curved { get; init; }
 }
 
 /// <summary>A positioned subgraph group rectangle.</summary>

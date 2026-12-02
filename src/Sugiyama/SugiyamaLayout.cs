@@ -150,11 +150,14 @@ public static class SugiyamaLayout
 			if (!flat)
 				FixSubgraphSpacing(buf, input);
 			else
-				SubgraphBoxes.FixYSpacing(buf, input);
+				if (Environment.GetEnvironmentVariable("MERMAIDER_NOY") is null)
+					SubgraphBoxes.FixYSpacing(buf, input);
 			if (flat)
 			{
-				SubgraphBoxes.FixXSpacing(buf, input, TopSubgraphOfNodes(buf, input));
-				SubgraphBoxes.Separate(buf, input);
+				if (Environment.GetEnvironmentVariable("MERMAIDER_NOX") is null)
+					SubgraphBoxes.FixXSpacing(buf, input, TopSubgraphOfNodes(buf, input));
+				if (Environment.GetEnvironmentVariable("MERMAIDER_NOS") is null)
+					SubgraphBoxes.Separate(buf, input);
 			}
 			else
 			{
@@ -167,7 +170,9 @@ public static class SugiyamaLayout
 			? ErEdgeRouter.Run(buf, input.Edges, useSideRouting)
 			: EdgeRouter.Run(buf, useSideRouting, input.Edges, options.StrictTopDownFanout, options.NaturalBackEdgeRouting, options.ForceBottomExitFanOut);
 
-		if (input.Subgraphs.Count > 0)
+		if (flat)
+			routes = LayerSplines.Run(buf, input, routes);
+		else if (input.Subgraphs.Count > 0)
 			RerouteSubgraphCrossingEdges(buf, routes, input);
 
 		var direction = input.Direction switch

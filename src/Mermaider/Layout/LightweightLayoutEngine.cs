@@ -154,7 +154,9 @@ internal static class LightweightLayoutEngine
 		{
 			throw new MermaidResourceLimitException(nameof(ResourceLimits.MaxRecursionDepth), 0, maxNodesAfterLayout, ex);
 		}
-		var positioned = MapResult(result, graph, strict, layoutEdgeToOriginal);
+		// The flat compound layout (layout: dagre with subgraphs) routes edges through the layers: draw them as curves, as mermaid does.
+		var curved = layoutOptions.CompoundLayout == CompoundLayoutMode.Flat && graph.Subgraphs.Count > 0;
+		var positioned = MapResult(result, graph, strict, layoutEdgeToOriginal, curved);
 
 		if (graph.SubgraphEdgeRedirections.Count > 0)
 			ClipSubgraphEdges(positioned, graph);
@@ -185,7 +187,13 @@ internal static class LightweightLayoutEngine
 			CollectSubgraphNodes(child, map);
 	}
 
-	private static PositionedGraph MapResult(LayoutResult result, MermaidGraph graph, StrictStylingOptions? strict, List<int>? layoutEdgeToOriginal = null)
+	private static PositionedGraph MapResult(
+		LayoutResult result,
+		MermaidGraph graph,
+		StrictStylingOptions? strict,
+		List<int>? layoutEdgeToOriginal = null,
+		bool curved = false
+	)
 	{
 		var nodeLookup = graph.Nodes;
 		var positionedNodes = new List<PositionedNode>(result.Nodes.Count);
@@ -240,6 +248,7 @@ internal static class LightweightLayoutEngine
 				Points = points,
 				LabelPosition = labelPos,
 				InlineStyle = strict is null ? ResolveEdgeStyle(origIdx, graph) : null,
+				Curved = curved && points.Count > 2,
 			});
 		}
 
